@@ -22,6 +22,7 @@ private slots:
     void cleanup();
 
     void userTags();
+    void keepSemicolonAfterSavingPreferences();
     void tag();
     void untag();
     void clearTags();

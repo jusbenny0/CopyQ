@@ -2,6 +2,10 @@
 
 ## Fixed
 
+- Tags: A semicolon at the end of a field, for example in the style sheet
+  `color: red;`, is no longer moved to the next field after saving
+  preferences (#3853).
+
 - Wayland: On a GNOME Wayland session, global shortcuts are registered through
   the portal even when CopyQ runs under XWayland (`QT_QPA_PLATFORM=xcb`).
   Mutter since GNOME 49 does not deliver X11 key grabs while another window

@@ -31,7 +31,8 @@ QStringList ItemTagsTests::testTags()
             << testTag(2)
             << testTag(3)
             << testTag(4)
-            << testTag(5);
+            << testTag(5)
+            << QStringLiteral("TAG_;");
 }
 
 void ItemTagsTests::initTestCase()
@@ -58,6 +59,25 @@ void ItemTagsTests::userTags()
 {
     RUN("-e" << "plugins.itemtags.userTags",
         QString(testTags().join("\n") + "\n").toUtf8());
+}
+
+void ItemTagsTests::keepSemicolonAfterSavingPreferences()
+{
+    const auto expected = QString(testTags().join("\n") + "\n").toUtf8();
+    RUN("-e" << "plugins.itemtags.userTags", expected);
+
+    // Open the Tags page in Preferences (Items tab) because the page is
+    // created, and its tags saved, only after it is shown.
+    KEYS("Ctrl+P" << configurationDialogId);
+    KEYS(configurationDialogId << "DOWN" << "DOWN" << "DOWN" << "DOWN" << "DOWN" << "DOWN");
+    KEYS("mouse|CLICK|listWidgetItems");
+    KEYS(":Tags");
+    KEYS("ENTER" << clipboardBrowserId);
+
+    // Verify the stored settings, not just the ones in memory.
+    TEST( m_test->stopServer() );
+    TEST( m_test->startServer() );
+    RUN("-e" << "plugins.itemtags.userTags", expected);
 }
 
 void ItemTagsTests::tag()
