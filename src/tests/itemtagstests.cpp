@@ -11,6 +11,17 @@ QString testTag(int i)
     return "TAG_&" + QString::number(i);
 }
 
+// Tag name "TAG_;;B" serialized by the old code (the escaped ";;" is ";\\;").
+QString legacyTag()
+{
+    return QStringLiteral("TAG_;\\;B");
+}
+
+QStringList expectedUserTags()
+{
+    return ItemTagsTests::testTags() << QStringLiteral("TAG_;;B");
+}
+
 } // namespace
 
 ItemTagsTests::ItemTagsTests(const TestInterfacePtr &test, QObject *parent)
@@ -19,7 +30,7 @@ ItemTagsTests::ItemTagsTests(const TestInterfacePtr &test, QObject *parent)
 {
     setProperty("CopyQ_test_id", QStringLiteral("itemtags"));
     const QVariantMap settings{
-        {QStringLiteral("tags"), ItemTagsTests::testTags()}
+        {QStringLiteral("tags"), ItemTagsTests::testTags() << legacyTag()}
     };
     setProperty("CopyQ_test_settings", settings);
 }
@@ -31,7 +42,9 @@ QStringList ItemTagsTests::testTags()
             << testTag(2)
             << testTag(3)
             << testTag(4)
-            << testTag(5);
+            << testTag(5)
+            << QStringLiteral("TAG_;")
+            << QStringLiteral("TAG_\\");
 }
 
 void ItemTagsTests::initTestCase()
@@ -57,7 +70,46 @@ void ItemTagsTests::cleanup()
 void ItemTagsTests::userTags()
 {
     RUN("-e" << "plugins.itemtags.userTags",
-        QString(testTags().join("\n") + "\n").toUtf8());
+        QString(expectedUserTags().join("\n") + "\n").toUtf8());
+}
+
+void ItemTagsTests::keepSemicolonsAfterSavingPreferences()
+{
+#ifdef Q_OS_MAC
+    SKIP("Can't focus configuration widgets on OS X");
+#endif
+
+    const auto expected = QString(expectedUserTags().join("\n") + "\n").toUtf8();
+    RUN("-e" << "plugins.itemtags.userTags", expected);
+
+    // Tags are saved only if their page in Preferences was shown.
+    // Select "Items" in the list of pages, then "Tags" in the list of plugins.
+    KEYS("Ctrl+P" << configurationDialogId);
+    KEYS(configurationDialogId << ":Items" << "SHIFT+TAB");
+    KEYS("focus:listWidgetItems" << ":Tags");
+    KEYS("focus:listWidgetItems" << "TAB" << "focus:tableWidget");
+
+    // Add a tag with a style sheet that ends with a semicolon.
+    KEYS("focus:tableWidget" << "CTRL+END" << "HOME"
+        << "F2" << ":Issue" << "TAB" << "F2" << ":^issue$" << "TAB" << "F2" << ":color: red;" << "ENTER");
+    KEYS("focus:tableWidget" << "ENTER" << clipboardBrowserId);
+
+    // Verify the stored settings, not just the ones in memory.
+    TEST( m_test->stopServer() );
+    TEST( m_test->startServer() );
+    RUN("-e" << "plugins.itemtags.userTags", QString(expected + "Issue\n").toUtf8());
+
+    // Fields are stored separated with ";;" and a semicolon at the end of
+    // a field (or after another semicolon) is escaped with a backslash.
+    RUN("-e" << R"(
+        var s = new Settings(info('config'));
+        s.beginGroup('Plugins');
+        s.beginGroup('itemtags');
+        var backslash = String.fromCharCode(92);
+        var expected = 'Issue;;;;;;color: red' + backslash + ';;;^issue$;;';
+        s.value('tags').indexOf(expected) != -1
+        )",
+        "true\n");
 }
 
 void ItemTagsTests::tag()

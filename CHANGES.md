@@ -16,6 +16,10 @@
   prevented detecting XWayland, so clipboard was neither stored nor set
   (#3539).
 
+- Tags: A semicolon at the end of a field, for example in the style sheet
+  `color: red;`, is no longer moved to the next field after saving
+  preferences (#3853).
+
 # 17.0.0
 
 ## Added
